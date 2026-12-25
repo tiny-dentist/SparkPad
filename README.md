@@ -2,6 +2,11 @@
 
 SparkPad connects **one standard Sony DualSense over Bluetooth** and presents it to Linux games as a USB DualSense. It lets games with native DualSense support send adaptive trigger effects, rumble and waveform haptics over the wireless connection.
 
+> [!WARNING]
+> **Install, test and use SparkPad at your own risk.** This experimental software runs with administrator privileges, changes device access and can activate controller motors and adaptive triggers. Back up important data and settings before making changes. Stop using the controller if you feel discomfort or unexpected resistance.
+>
+> SparkPad is provided as is, without warranty of any kind. To the fullest extent permitted by applicable law, the authors, maintainers and contributors are not liable for any injury, harm, damage or loss arising from installing, testing, using or removing SparkPad. This includes damage to hardware or software, data loss and system downtime.
+
 Tested on an NVIDIA DGX Spark running Ubuntu 24.04 ARM64 with the Steam Snap and Proton. A player confirmed controls, trigger resistance and detailed haptics in **007 First Light** using the [game-specific setup](#007-first-light). Support varies by game.
 
 ## How it works

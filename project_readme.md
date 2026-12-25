@@ -1,5 +1,10 @@
 # SparkPad project notes
 
+> [!WARNING]
+> **Install, test and use SparkPad at your own risk.** This experimental software runs with administrator privileges, changes device access and can activate controller motors and adaptive triggers. Back up important data and settings before making changes. Stop using the controller if you feel discomfort or unexpected resistance.
+>
+> SparkPad is provided as is, without warranty of any kind. To the fullest extent permitted by applicable law, the authors, maintainers and contributors are not liable for any injury, harm, damage or loss arising from installing, testing, using or removing SparkPad. This includes damage to hardware or software, data loss and system downtime.
+
 Start with the [setup guide](README.md) for installation and daily use. This document records the tested configuration, measurements and earlier compatibility experiments.
 
 Experimental local Bluetooth to USB bridge for **one standard Sony DualSense (054c:0ce6)** on Ubuntu ARM64. Uses Python 3.12 standard library and the Linux vhci_hcd module. No network listener, custom kernel module or BlueZ change. Automatic startup uses an optional systemd service. Run only from a trusted copy of this directory because the foreground bridge runs with root privileges.
