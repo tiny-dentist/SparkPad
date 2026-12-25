@@ -88,6 +88,10 @@ The December 25 kernel logs recorded three NVIDIA Xid 31 copy-engine write fault
 - If the USB test works but the game lacks effects, check game support, Proton and Snap access. The bridge cannot add missing native game support. USB HID output carries adaptive triggers and ordinary rumble. The bridge averages channels 3 and 4 of 48 kHz quad PCM down to signed 3 kHz stereo and sends Bluetooth report 0x32. Front audio is discarded, microphone returns silence. No headset, speaker, firmware update, Edge or multiple-pad support. Audio timing is experimental.
 - `python3 -m unittest -v` exercises synthetic input, feature handling, output, PCM conversion and a local simulated USB/IP host. The Spark has enumerated the virtual USB device and Steam has opened it. Timing and game support still need per-title validation.
 
+## Licensing
+
+SparkPad is released under the [MIT License](LICENSE). Copyright © 2026 Rahul Singh. The USB descriptors retain [Jihong Min’s MIT license and copyright notice](descriptors/LICENSE). The automatic installer copies both licenses alongside their respective files.
+
 ## Sources and alternatives
 
 - [vDS](https://github.com/hurryman2212/vds/blob/ec531599dfdd02e14ce68efd8c0d2dcb439894a5/include/vds/ds5_usb.h) supplies the four standard DualSense descriptor arrays in descriptors/ under the included MIT license. Its Linux backend uses a custom kernel module and requires disabling BlueZ input, which also affects Bluetooth mice and keyboards.

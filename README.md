@@ -130,4 +130,10 @@ DualSense Edge, multiple pads, headset audio, microphone capture and firmware up
 
 Run `python3 -m unittest -v` for the automated tests. They cover simulated USB/IP traffic, controller reports, input timing and configuration safeguards. Verify physical effects with the controller separately.
 
-See [project notes](project_readme.md) for measurements, platform details and troubleshooting history. The USB descriptors come from [vDS](https://github.com/hurryman2212/vds/blob/ec531599dfdd02e14ce68efd8c0d2dcb439894a5/include/vds/ds5_usb.h) under the included [descriptor license](descriptors/LICENSE).
+See [project notes](project_readme.md) for measurements, platform details and troubleshooting history.
+
+## License
+
+SparkPad is released under the [MIT License](LICENSE). Copyright © 2026 Rahul Singh.
+
+The USB descriptors come from [vDS](https://github.com/hurryman2212/vds/blob/ec531599dfdd02e14ce68efd8c0d2dcb439894a5/include/vds/ds5_usb.h) and retain [Jihong Min’s MIT license and copyright notice](descriptors/LICENSE).

@@ -5,7 +5,7 @@ cd -- "$(dirname "$(realpath "$0")")"
 dest=/usr/local/lib/sparkpad
 unit=/etc/systemd/system/sparkpad@.service
 rule=/etc/udev/rules.d/72-sparkpad.rules
-files=(sparkpad.py descriptors/{device.bin,configuration.bin,hid.bin,hid_report.bin,LICENSE})
+files=(sparkpad.py LICENSE descriptors/{device.bin,configuration.bin,hid.bin,hid_report.bin,LICENSE})
 verify() {
     udevadm verify autostart/72-sparkpad.rules
     systemd-analyze verify autostart/sparkpad@.service
