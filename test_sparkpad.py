@@ -98,7 +98,7 @@ class TestBridge(unittest.IsolatedAsyncioTestCase):
             for key, length in ((256, 18), (512, 227), (0x2200, 289)):
                 setup = struct.pack('<BBHHH', 129 if key==0x2200 else 128, 6, key, 3, length)
                 self.assertEqual(await submit(key, 0, 1, length, setup=setup), s.DESC[key])
-            self.pad.input = bytes(range(64))
+            self.pad.publish(bytes(range(64)))
             self.assertEqual(await submit(7, 4, 1, 64), self.pad.input)
             await submit(8, 3, 0, 48, b'\x02\x04'+bytes(46))
             self.assertEqual(self.pad.triggers, 1)

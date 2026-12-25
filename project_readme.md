@@ -1,4 +1,6 @@
-# SparkPad
+# SparkPad project notes
+
+Start with the [setup guide](README.md) for installation and daily use. This document records the tested configuration, measurements and earlier compatibility experiments.
 
 Experimental local Bluetooth to USB bridge for **one standard Sony DualSense (054c:0ce6)** on Ubuntu ARM64. Uses Python 3.12 standard library and the Linux vhci_hcd module. No network listener, custom kernel module or BlueZ change. Automatic startup uses an optional systemd service. Run only from a trusted copy of this directory because the foreground bridge runs with root privileges.
 
@@ -14,12 +16,42 @@ If controls stop responding, check `python3 sparkpad.py status` and `python3 nat
 
 From this folder, run `./autostart.sh install` once in a regular terminal. The installer prompts for sudo, verifies the unit and rule, and installs a root-owned copy under `/usr/local/lib/sparkpad`. Power off the controller, wait five seconds, then reconnect over Bluetooth. An existing foreground bridge will exit on disconnection. Steam can stay open. No terminal or password is needed on future connections. This does not launch Steam or pair the pad.
 
-The rule applies system-wide to **one standard Bluetooth DualSense** (0005:054C:0CE6), regardless of its address. It restricts the physical input and hidraw nodes to root before desktop access is granted. It does not match the USB bridge or other models. The service is bound to the hidraw device and stops on disconnect. Do not run a second bridge manually. Disconnect other wired or Bluetooth DualSense controllers. Keep the existing Steam Snap access rule installed.
+The rule applies system-wide to **one standard Bluetooth DualSense** (0005:054C:0CE6), regardless of its address. It requests root-only access for physical input and hidraw nodes before desktop access is granted. It does not match the USB bridge or other models. The service is bound to the hidraw device and stops on disconnect. Do not run a second bridge manually. Disconnect other wired or Bluetooth DualSense controllers. Keep the existing Steam Snap access rule installed.
 
 - Check status with `./autostart.sh status`. With a connected pad, expect an active service, restricted Bluetooth and accessible USB. With no pad connected, no service needs to run.
 - Read logs with `journalctl -b -u 'sparkpad@*.service' -n 30 --no-pager`. If startup fails, Bluetooth access remains restricted until the rule is removed and the controller reconnected.
 - After changing bridge code, rerun `./autostart.sh install` and reconnect. The service uses the installed copy.
 - To return to manual operation, run `./autostart.sh remove` and reconnect. This leaves the USB Steam access rule and 007 configuration in place.
+
+On the tested reconnect, the systemd service started while Steam stayed open. Steam opened one virtual USB controller. The Bluetooth hidraw node was restricted, although a legacy joystick node remained readable through an ACL. Device hiding is intended to avoid duplicate Steam input and does not guarantee isolation from every local process.
+
+## Input timing
+
+The bridge answers a pending USB input request when a fresh Bluetooth report arrives. When several reports arrive together, it keeps the newest analog position per button state and buffers up to eight button transitions. The previous version waited four milliseconds before answering each request. The USB descriptors, trigger reports, audio conversion and 007 profile remain unchanged.
+
+With the Bluetooth controller connected, run `python3 latency.py --seconds 15` as the desktop user. The script compares the virtual pad's sensor timestamps with aggregate packet counters for hci0. It does not store controller movements or capture Bluetooth packet contents. Adapter traffic includes other devices. USB intervals exclude game rendering, display latency and stick deadzones.
+
+In two 15-second samples on the Spark outside 007, the fresh report rate increased from 137 to 258 per second and the median interval fell from 5.01 ms to 2.15 ms. Gaps over 20 ms persisted and overlapped Bluetooth reception pauses. The service log reports maximum Bluetooth input gaps and counts above 20 ms for each ten-second window. The input and output totals are cumulative. The first upgrade preserves the old program at `/usr/local/lib/sparkpad/before-latency.py`.
+
+### In-game comparison on December 25, 2026
+
+Two one-minute samples during 007 First Light compared the same low-latency bridge with different audio routes. The player used the sticks or triggers for over 90% of each sample. PipeWire showed active game audio links to the Bluetooth headset in the first run and HDMI in the second. Routing alone cannot establish what the player heard. SparkPad continued to receive trigger commands and rear-channel waveforms.
+
+| Measurement | Bluetooth headset | HDMI |
+|---|---:|---:|
+| Fresh reports per second | 102.9 | 245.5 |
+| Median interval | 3.55 ms | 2.74 ms |
+| 95th percentile interval | 28.82 ms | 17.00 ms |
+| Intervals above 20 ms | 23.61% | 4.67% |
+| Gaps above 20 ms per second | 24.28 | 11.47 |
+
+The Bluetooth sample combined 45 seconds before and 15 seconds after a separate ten-second window containing a 9.33-second controller dropout. SparkPad's Bluetooth input log confirmed the dropout while the game window kept updating. The HDMI sample covered a continuous minute. Longer gaps coincided with pauses in adapter traffic in both samples. The tests suggest comparing audio routes when investigating jitter. They do not establish a single cause, and the player reported no noticeable improvement in aiming.
+
+To repeat the comparison, keep the game scene, controller, graphics and bridge version consistent. Run `python3 latency.py --seconds 60` during active play for each audio route. Check `wpctl status` for the game's actual output. Leave the controller's quad playback device enabled. Compare fresh timestamps and gaps, and record any dropout separately. The diagnostic does not change audio settings.
+
+### Graphics and input are separate checks
+
+The December 25 kernel logs recorded three NVIDIA Xid 31 copy-engine write faults attributed to 007 and separate graphics-engine read faults attributed to GNOME Shell. One game fault preceded the reported crash by 13 seconds while the bridge continued processing input. These observations do not identify a root cause. No graphics workaround was applied. Loading the Reflex and frame generation libraries also did not establish that Reflex was actively pacing frames. No Reflex diagnostic is enabled by SparkPad.
 
 ## Manual startup without automatic mode
 
@@ -75,7 +107,7 @@ With SparkPad running on the DGX Spark, run `./test-steam.sh` as the desktop use
 
 For a two-pulse comparison run `./test-steam.sh --both`. The short pulse (0.7 seconds) uses Steam SDL3, followed by a pause and a longer pulse (1.5 seconds) using Linux FF_RUMBLE directly. Both run inside the Steam Snap on the same virtual USB controller. A successful request confirms software acceptance. Compare the physical pulses with the bridge's nonzero rumble messages.
 
-### 007 First Light on the DGX Spark
+### Earlier 007 controller trials
 
 The **Proton Experimental** trial with **Disable Steam Input** left the game unresponsive to controller input. See the [isolated controller test](#experimental-with-selected-sony-controller-components) for the next candidate. GE-Proton 11-12 produced visible graphics glitches on the loading screen of this title. See [per-game settings and rollback](#per-game-settings-and-rollback). Leave the bridge running before opening Steam. Keep HDMI as the default output.
 
@@ -109,7 +141,7 @@ Wait for the Cross prompt. Tap ✕, squeeze R2 and move the left stick for six s
 
 The test uses an isolated temporary copy of the existing 3768760 Proton prefix, Steam Linux Runtime 4, Proton Experimental, FEX, and the installed game's libScePad.dll. No game executable is launched. The test does not alter game files, change Steam Input or supply a replacement controller DLL. It tests the Sony controller API and Windows audio separately from the game's own input logic and audio engine. It requires the Steam Snap installation paths on this Spark. The runtime can print unrelated Vulkan layer warnings on this machine.
 
-During the standalone test the Sony API read Cross, left-stick movement and R2 travel to 255. The user confirmed R2 resistance and both waveform pulses. The copied-prefix runtime test also opened a USB DualSense, reported no firmware update required, confirmed trigger status and delivered four channels to the controller. In-game native support remains unverified. This test left the Steam settings untouched.
+During the standalone test the Sony API read Cross, left-stick movement and R2 travel to 255. The user confirmed R2 resistance and both waveform pulses. The copied-prefix runtime test also opened a USB DualSense, reported no firmware update required, confirmed trigger status and delivered four channels to the controller. This standalone test preceded the successful in-game session. This test left the Steam settings untouched.
 
 Public API references include [duaLib](https://github.com/WujekFoliarz/duaLib) and the [Windows controller example](https://github.com/MasonLeeBack/libscepad_windows_sdk/blob/master/example.cpp). See also the [Vibepollo notes on matching audio endpoints](https://github.com/Nonary/Vibepollo/blob/master/docs/linux/playstation-controllers.md).
 
@@ -138,9 +170,9 @@ Sources: [GE-Proton 11-12 controller ownership](https://github.com/GloriousEggro
 
 ### Per-game settings and rollback
 
-The user confirmed R2 resistance and both left/right pulse pairs in the standalone GE-Proton11-12-x86_64 hands-on test. The probe read full R2 travel and 1,230 stick-motion samples with the waveform stream active. WASAPI succeeded despite an ALSA surround40 warning. PipeWire showed both rear channels connected. This test used full controller volume, then restored it to 40%. In-game behavior remains unverified.
+The user confirmed R2 resistance and both left/right pulse pairs in the standalone GE-Proton11-12-x86_64 hands-on test. The probe read full R2 travel and 1,230 stick-motion samples with the waveform stream active. WASAPI succeeded despite an ALSA surround40 warning. PipeWire showed both rear channels connected. This test used full controller volume, then restored it to 40%. This did not verify the full GE build in-game.
 
-The user observed graphics glitches during loading with GE-Proton11-12. Steam is back on the inherited Proton Experimental selection without GE launch flags. MangoHud is preserved. Steam refreshes the real prefix on the next game launch. Only a temporary copy was refreshed for the standalone tests.
+The user observed graphics glitches during loading with GE-Proton11-12. For that trial Steam returned to the inherited Proton Experimental selection without GE launch flags. The later working configuration uses the custom tool described below.
 
 - Use `python3 native/profile.py status` to read the saved tool override, controller mode and GE flags. The original stock trial reports `inherited Proton selection | controller: native | Sony flags in launch options: False`. Confirm the inherited tool in Steam's `logs/compat_log.txt` under the mapping for AppID 0.
 - With Steam fully closed, `python3 first-light.py steam-input` enables the working fallback for controls. Use `python3 first-light.py native` to disable translation again. These commands preserve launch options and the compatibility tool. Reopen Steam after changing the setting.
@@ -154,6 +186,8 @@ The helper expects one Steam Snap account and the existing game settings on this
 
 Steam's controller log showed forced-off input and an empty mapping during the live 007 failure. Wine held the USB HID node and 007 loaded libScePad.dll. There was no controller audio stream. These observations do not identify why the game ignored input.
 
+Creating the mixed profile requires the local builds `experimental-11.0-20261209-x86_64` and `GE-Proton11-12` in the Steam Snap paths defined in `native/mixed.py`. The installer rejects newer versions. The helper expects one Steam account, existing launch options for 007, Steam Input disabled for the game and no existing per-game tool override. If the custom tool is already installed and selected, use `python3 native/profile.py status` instead of rebuilding it.
+
 The mixed profile uses Proton Experimental 11.0-20261209 and copies only the x64 Wine controller, XInput and audio components listed in `native/mixed.py` from the locally installed GE-Proton11-12. It leaves Steam's original installations and game files alone. It is an experimental combination of two builds. It does not contain every GE patch and needs retesting when either build changes.
 
 * `python3 native/check.py inspect --profile mixed` uses a disposable copy (about 2 GB including the prefix). The inspected system32 D3D12, D3D12Core and DXGI files matched Experimental byte for byte. The standalone test exposed one XInput slot, released it while the Sony API read the controller, and restored it on close. The controller's four-channel audio endpoint matched. See [GE's controller documentation](https://github.com/GloriousEggroll/proton-ge-custom/blob/GE-Proton11-12/docs/CONTROLLERS.md) for the fallback behavior. These checks do not validate the game's input, graphics or physical effects.
@@ -166,7 +200,7 @@ The mixed profile uses Proton Experimental 11.0-20261209 and copies only the x64
 
 The first custom build retained Experimental's DirectInput libraries. The user reported normal graphics and no input in 007. In a standalone reproduction, 45 DirectInput reads made the automatic XInput slot disappear before Sony input opened. The revised custom build includes the matching 64-bit dinput.dll and dinput8.dll. See the [GE-Proton controller ownership notes](https://github.com/GloriousEggroll/proton-ge-custom/blob/GE-Proton11-12/docs/CONTROLLERS.md#automatic-sony-xinput-fallback).
 
-With 007 closed, run `python3 native/check.py coexist --profile installed` for the read test or `python3 native/check.py coexist-effects --profile installed` for the same check with rumble, adaptive R2 and waveform playback. The expected slot masks before DirectInput, during DirectInput, during Sony input, after closing Sony input and after releasing DirectInput are 1, 1, 0, 1, 1. Exit 10 indicates DirectInput initialization or polling failed. Exit 11 indicates an unexpected slot sequence. The revised installed build passed the combined standalone test. In-game behavior still needs verification.
+With 007 closed, run `python3 native/check.py coexist --profile installed` for the read test or `python3 native/check.py coexist-effects --profile installed` for the same check with rumble, adaptive R2 and waveform playback. The expected slot masks before DirectInput, during DirectInput, during Sony input, after closing Sony input and after releasing DirectInput are 1, 1, 0, 1, 1. Exit 10 indicates DirectInput initialization or polling failed. Exit 11 indicates an unexpected slot sequence. The revised installed build passed the combined standalone test. The later successful game session also used the native identity setting and registry cleanup described below.
 
 To capture a single 007 session, the custom tool checks for a marker named `next` under `~/snap/steam/common/sparkpad-test/first-light-trace/`. It consumes the marker on launch. The local Proton log `steam-3768760.log` in that private directory includes command line and paths, loaded modules, XInput calls, and audio endpoint activity. Review it before sharing. Removing the marker cancels a pending trace. Recreating the marker schedules another trace and the next logged launch replaces the previous log. Standalone tests do not consume the marker.
 
@@ -225,4 +259,4 @@ python3 native/check.py pnp-clean --profile installed-native
 
 The initial copy returned 4 IG_ matches for Sony 054c:0ce6 and one native USB HID. The filtered copy returned zero matches and retained the native HID. Exit 21 means a matching XInput entry exists. Exit 20 means enumeration failed or the native HID was absent. The normal WMI end-of-enumeration result is 1. These checks do not test game input or actuators.
 
-With the game and Wine closed, `python3 native/legacy.py --apply` backs up the game prefix's system.reg under ~/snap/steam/common/sparkpad-test/registry-backups and removes the tested WINEXINPUT IG_00 and IG_03 DualSense records. It leaves USB, HID, unrelated devices, user.reg and saves alone. The backup is a full registry snapshot. Restoring that file later would also revert any subsequent system.reg changes.
+With the game and Wine closed, `python3 native/legacy.py --apply` backs up the game prefix's system.reg under ~/snap/steam/common/sparkpad-test/registry-backups and removes the tested WINEXINPUT IG_00 and IG_03 DualSense records. It leaves USB, HID, unrelated devices, user.reg and saves alone. After the cleanup, the player confirmed menu navigation, gameplay input, adaptive triggers and detailed haptics. The four stale records remained absent after exit. The backup is a full registry snapshot. Restoring that file later would also revert any subsequent system.reg changes.

@@ -37,6 +37,10 @@ if [[ $1 == install ]]; then
     verify
     install -d -m 0755 "$dest" "$dest/descriptors"
     install -m 0644 /dev/null "$dest/.managed"
+    if [[ -f $dest/sparkpad.py && ! -e $dest/before-latency.py ]] &&
+        grep -q 'await asyncio.sleep(.004)' "$dest/sparkpad.py"; then
+        install -m 0644 "$dest/sparkpad.py" "$dest/before-latency.py"
+    fi
     for f in "${files[@]}"; do install -m 0644 "$f" "$dest/$f"; done
     install -m 0644 autostart/sparkpad@.service "$unit"
     systemctl daemon-reload
@@ -50,7 +54,7 @@ else
     rm -f -- "$unit"
     systemctl daemon-reload
     for f in "${files[@]}"; do rm -f -- "$dest/$f"; done
-    rm -f -- "$dest/.managed"
+    rm -f -- "$dest/.managed" "$dest/before-latency.py"
     if [[ -d $dest ]]; then rmdir "$dest/descriptors" "$dest"; fi
     echo 'Removed. Reconnect the controller to restore regular Bluetooth access.'
 fi

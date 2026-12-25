@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import contextlib
+from collections import deque
 import fcntl
 import math
 import json
@@ -67,6 +68,10 @@ class Pad:
         self.write = write
         self.reports = reports
         self.input = None
+        self.pending_input = deque(maxlen=8)
+        self.input_ready = asyncio.Event()
+        self.last_rx = None
+        self.rx_gaps = self.rx_peak = self.sent_inputs = 0
         self.seq = self.counter = self.frames = self.triggers = 0
         self.audio = bytearray()
         self.active = False
@@ -76,6 +81,30 @@ class Pad:
         self.last_rumble_log = -10.0
         self.alt = {}
         self.controls = {}
+
+    def publish(self, report):
+        # Coalesce stick/gyro updates when the radio delivers a burst. Retain
+        # transitions of the face buttons, d-pad, shoulders and system buttons.
+        now = time.monotonic()
+        if self.last_rx is not None:
+            gap = now - self.last_rx
+            self.rx_gaps += gap > .020
+            self.rx_peak = max(self.rx_peak, gap)
+        self.last_rx = now
+        self.inputs += 1
+        self.input = report
+        if self.pending_input and self.pending_input[-1][8:11] == report[8:11]:
+            self.pending_input[-1] = report
+        else:
+            self.pending_input.append(report)
+        self.input_ready.set()
+
+    async def next_input(self):
+        while not self.pending_input:
+            self.input_ready.clear()
+            await self.input_ready.wait()
+        self.sent_inputs += 1
+        return self.pending_input.popleft()
 
     def send(self, data, size):
         packet = seal(data, size, self.seq)
@@ -185,10 +214,8 @@ class Device:
             self.pad.output(data)
             return self.reply(seq, actual=size)
         elif ep == 4 and direction:
-            await asyncio.sleep(.004)
-            while not self.pad.input:
-                await asyncio.sleep(.004)
-            return self.reply(seq, self.pad.input[:size])
+            report = await self.pad.next_input()
+            return self.reply(seq, report[:size])
         elif (ep, direction) in ((1, 0), (2, 1)) and packets:
             # At high speed bInterval 4 means 1 ms per audio packet.
             now = time.monotonic()
@@ -311,7 +338,10 @@ async def report_counts(pad):
         await asyncio.sleep(10)
         print(f'[SparkPad] BT input={pad.inputs} USB output={pad.outputs} '
               f'nonzero rumble={pad.rumble_requests} triggers={pad.triggers} '
-              f'PCM bytes={pad.audio_bytes} haptic frames={pad.frames}', flush=True)
+              f'PCM bytes={pad.audio_bytes} haptic frames={pad.frames} '
+              f'USB input={pad.sent_inputs} BT gaps>20ms={pad.rx_gaps} '
+              f'BT max gap={pad.rx_peak*1000:.1f}ms', flush=True)
+        pad.rx_gaps = pad.rx_peak = 0
 
 
 async def bridge(pad, fd):
@@ -320,13 +350,15 @@ async def bridge(pad, fd):
 
     def read():
         try:
-            b = os.read(fd, 1024)
-            if not b:
-                raise IOError('Disconnected')
-            report = usb_input(b)
-            if report:
-                pad.inputs += 1
-                pad.input = report
+            # Drain a bounded batch so stale analog positions are not replayed
+            # across several USB requests. Yield often enough for audio I/O.
+            for _ in range(32):
+                b = os.read(fd, 1024)
+                if not b:
+                    raise IOError('Disconnected')
+                report = usb_input(b)
+                if report:
+                    pad.publish(report)
         except BlockingIOError:
             pass
         except OSError as exc:
@@ -520,6 +552,7 @@ def main():
                 time.sleep(.010)
             print(pad.frames, 'nonzero haptic frames written.')
         if cmd == 'run':
+            pad.publish(pad.input)
             def stop(*args):
                 raise KeyboardInterrupt
             for sig in (signal.SIGHUP, signal.SIGTERM):
