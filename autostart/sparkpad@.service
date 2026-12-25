@@ -1,0 +1,20 @@
+[Unit]
+Description=SparkPad Bluetooth DualSense bridge on %I
+BindsTo=dev-%i.device
+After=dev-%i.device
+StartLimitIntervalSec=60
+StartLimitBurst=8
+
+[Service]
+Type=simple
+ExecStartPre=/usr/sbin/modprobe vhci_hcd
+ExecStart=/usr/bin/python3 -I -B -u /usr/local/lib/sparkpad/sparkpad.py run --automatic %i
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+UMask=0077

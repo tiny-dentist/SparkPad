@@ -1,0 +1,8 @@
+# SparkPad: one standard Bluetooth DualSense only. Run before 73-seat-late.
+ACTION!="add|change", GOTO="sparkpad_end"
+KERNELS=="0005:054C:0CE6.*", GOTO="sparkpad_bt"
+GOTO="sparkpad_end"
+LABEL="sparkpad_bt"
+SUBSYSTEM=="input", KERNEL=="event*|js*|mouse*", TAG-="uaccess", OWNER:="root", GROUP:="root", MODE:="0600"
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", TAG-="uaccess", OWNER:="root", GROUP:="root", MODE:="0600", TAG+="systemd", ENV{SYSTEMD_WANTS}+="sparkpad@%k.service"
+LABEL="sparkpad_end"
